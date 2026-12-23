@@ -33,12 +33,20 @@ const writer = new MemoryWriter(store, {
 });
 
 beforeAll(async () => {
-  // Clean up any leftover container from a previous run.
-  try { execSync('docker rm -f ai-memory-test-db', { stdio: 'ignore', timeout: 30000 }); } catch {}
-  execSync(
-    `docker run --name ai-memory-test-db -d -p ${TEST_DB.port}:5432 -e POSTGRES_PASSWORD=${TEST_DB.password} -e POSTGRES_DB=${TEST_DB.database} pgvector/pgvector:pg15`,
-    { stdio: 'pipe', timeout: 60000 }
-  );
+  // Start or reuse test Postgres container.
+  try {
+    execSync(
+      `docker run --name ai-memory-test-db -d -p ${TEST_DB.port}:5432 -e POSTGRES_PASSWORD=${TEST_DB.password} -e POSTGRES_DB=${TEST_DB.database} pgvector/pgvector:pg15`,
+      { stdio: 'pipe', timeout: 60000 }
+    );
+  } catch (e: any) {
+    const msg = (e.message || '') + (e.stderr ? e.stderr.toString() : '');
+    if (/Bind for 0.0.0.0:5433 failed: port is already allocated|port is already allocated/.test(msg)) {
+      try { execSync('docker start ai-memory-test-db', { stdio: 'pipe', timeout: 30000 }); } catch {}
+    } else {
+      throw e;
+    }
+  }
 
   for (let i = 0; i < 30; i++) {
     try {
