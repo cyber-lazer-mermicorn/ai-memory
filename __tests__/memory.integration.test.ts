@@ -4,8 +4,8 @@ import { PostgresMemoryStore } from '../lib/memory/postgres-store';
 import { stripPii, cosineSimilarity } from '../lib/memory/writer';
 import { MemoryType, MemoryQuery } from '../lib/memory/types';
 import { execSync } from 'child_process';
-import path from 'path';
-import fs from 'fs';
+import * as path from "path";
+import * as fs from "fs";
 import { TEST_DB } from './setup';
 
 const PROJECT_ROOT = path.resolve(__dirname, '..');
@@ -33,21 +33,12 @@ const writer = new MemoryWriter(store, {
 });
 
 beforeAll(async () => {
-  // Start test Postgres container.
-  try {
-    execSync(
-      `docker run --name ai-memory-test-db -d -p ${TEST_DB.port}:5432 -e POSTGRES_PASSWORD=${TEST_DB.password} -e POSTGRES_DB=${TEST_DB.database} pgvector/pgvector:pg15`,
-      { stdio: 'pipe', timeout: 30000 }
-    );
-  } catch (e: any) {
-    if (e.message && /already in use/.test(e.message)) {
-      try {
-        execSync('docker start ai-memory-test-db', { stdio: 'pipe', timeout: 30000 });
-      } catch {}
-    } else {
-      throw e;
-    }
-  }
+  // Clean up any leftover container from a previous run.
+  try { execSync('docker rm -f ai-memory-test-db', { stdio: 'ignore', timeout: 30000 }); } catch {}
+  execSync(
+    `docker run --name ai-memory-test-db -d -p ${TEST_DB.port}:5432 -e POSTGRES_PASSWORD=${TEST_DB.password} -e POSTGRES_DB=${TEST_DB.database} pgvector/pgvector:pg15`,
+    { stdio: 'pipe', timeout: 60000 }
+  );
 
   for (let i = 0; i < 30; i++) {
     try {
